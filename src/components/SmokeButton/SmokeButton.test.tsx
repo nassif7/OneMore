@@ -28,9 +28,9 @@ describe('SmokeButton', () => {
     expect(render(null).button.props.accessibilityLabel).toBe('One more')
   })
 
-  it('with a guess renders "+", the tag icon (white, 34) and the tag label', () => {
+  it('with a guess renders just the tag icon (white, 34) and the tag label, no "+"', () => {
     const { button, texts, tree } = render('COFFEE')
-    expect(texts).toEqual(['+', 'COFFEE'])
+    expect(texts).toEqual(['COFFEE'])
     const icon = tree.root.findByType(TAG_MAP.COFFEE.icon)
     expect(icon.props).toMatchObject({ size: 34, strokeWidth: 3, color: '#fff' })
     expect(button.props.accessibilityLabel).toBe('One more, coffee')
@@ -38,7 +38,7 @@ describe('SmokeButton', () => {
 
   it('lower-cases multi-word labels for the screen reader', () => {
     const { button, texts } = render('AFTER_MEAL')
-    expect(texts).toEqual(['+', 'AFTER MEAL'])
+    expect(texts).toEqual(['AFTER MEAL'])
     expect(button.props.accessibilityLabel).toBe('One more, after meal')
   })
 

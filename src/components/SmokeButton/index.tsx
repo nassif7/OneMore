@@ -4,7 +4,7 @@ import React from 'react'
 import { Animated, StyleSheet, Text, TouchableOpacity, useAnimatedValue, View } from 'react-native'
 
 // ─── Smoke Button ─────────────────────────────────────────────────────────────
-// With a tag guess the face reads "+ <icon> <TAG>" instead of "ONE MORE"; everything else is the same.
+// With a tag guess the face reads "<icon> <TAG>" instead of "+ ONE MORE"; everything else is the same.
 
 export default function SmokeButton({ onPress, guess }: SmokeButtonProps) {
   const meta = guess ? TAG_MAP[guess] : null
@@ -58,7 +58,6 @@ export default function SmokeButton({ onPress, guess }: SmokeButtonProps) {
           >
             {meta && GuessIcon ? (
               <View style={styles.guess}>
-                <Text style={styles.buttonText}>+</Text>
                 <GuessIcon size={34} strokeWidth={3} color="#fff" />
                 <Text style={styles.buttonText} numberOfLines={1} adjustsFontSizeToFit>
                   {meta.label}
