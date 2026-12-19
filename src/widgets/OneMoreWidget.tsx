@@ -32,26 +32,50 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   const DISPLAY = 'DINCondensed-Bold'
   const BG = dark ? '#0E0E0E' : '#F5F0E8'
   const INK = dark ? '#F5F0E8' : '#000000'
-  const lastDate = props.lastLoggedAt != null ? new Date(props.lastLoggedAt) : null
+  // Count and "last" include taps still queued in pendingTs, so the widget is right without the app
+  // running. Same rule as widgetCount / widgetLast in helpers/widgetSync.ts (no imports here).
+  const pendingTs = Array.isArray(props.pendingTs) ? props.pendingTs : []
+  const dayStart = props.dayStart ?? 0
+  const count = (props.baseCount ?? 0) + pendingTs.filter((ts) => ts >= dayStart).length
+  const lastMs = Math.max(props.lastLoggedAt ?? -Infinity, ...pendingTs)
+  const lastDate = Number.isFinite(lastMs) ? new Date(lastMs) : null
+  // Tag labels are the ids with spaces ("AFTER_MEAL" -> "AFTER MEAL"), as in constants/tags.
+  const guessLabel = props.guess ? props.guess.split('_').join(' ') : null
 
   // +1 button, shared by the small and medium layouts. A hard offset shadow, no blur: a solid copy
-  // of the circle shifted 3pt down and right. onPress only returns the new props; the runtime
-  // persists them on the entry that was on screen.
+  // of the circle shifted 3pt down and right. With a guess the circle shows the tag instead of
+  // ONE / MORE. onPress only returns the queue; the (patched) runtime persists it on the entry on
+  // screen and every later entry. A tap made while a guess showed records that guess for the merge.
   const renderButton = (size: number) => (
     <Button
       modifiers={[buttonStyle('plain')]}
       onPress={() => {
         const now = Date.now()
-        return { todayCount: props.todayCount + 1, lastLoggedAt: now, pendingTs: [...props.pendingTs, now] }
+        const pendingGuesses = props.guess ? { ...props.pendingGuesses, [String(now)]: props.guess } : props.pendingGuesses
+        // Leave the key out rather than send undefined: the native side stores props in UserDefaults.
+        return pendingGuesses ? { pendingTs: [...pendingTs, now], pendingGuesses } : { pendingTs: [...pendingTs, now] }
       }}>
       <ZStack>
         <Circle modifiers={[foregroundStyle(INK), frame({ width: size, height: size }), offset({ x: 3, y: 3 })]} />
         <Circle modifiers={[foregroundStyle(INK), frame({ width: size, height: size })]} />
         <Circle modifiers={[foregroundStyle(RED), frame({ width: size - 6, height: size - 6 })]} />
-        <VStack spacing={-2}>
-          <Text modifiers={[font({ family: DISPLAY, size: size * 0.27 }), foregroundStyle('#FFFFFF')]}>ONE</Text>
-          <Text modifiers={[font({ family: DISPLAY, size: size * 0.27 }), foregroundStyle('#FFFFFF')]}>MORE</Text>
-        </VStack>
+        {guessLabel ? (
+          <Text
+            modifiers={[
+              font({ family: DISPLAY, size: size * 0.27 }),
+              lineLimit(1),
+              minimumScaleFactor(0.5),
+              foregroundStyle('#FFFFFF'),
+              frame({ width: size - 20 }),
+            ]}>
+            {guessLabel}
+          </Text>
+        ) : (
+          <VStack spacing={-2}>
+            <Text modifiers={[font({ family: DISPLAY, size: size * 0.27 }), foregroundStyle('#FFFFFF')]}>ONE</Text>
+            <Text modifiers={[font({ family: DISPLAY, size: size * 0.27 }), foregroundStyle('#FFFFFF')]}>MORE</Text>
+          </VStack>
+        )}
       </ZStack>
     </Button>
   )
@@ -61,7 +85,7 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
     return (
       <VStack spacing={0} modifiers={[padding({ all: 4 }), frame({ maxWidth: 1000, maxHeight: 1000 }), widgetURL('onemore://')]}>
         <Text modifiers={[font({ family: DISPLAY, size: 34 }), minimumScaleFactor(0.5), lineLimit(1)]}>
-          {String(props.todayCount)}
+          {String(count)}
         </Text>
         <Text modifiers={[font({ size: 8, weight: 'bold', design: 'monospaced' }), kerning(1.5)]}>TODAY</Text>
       </VStack>
@@ -72,7 +96,7 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
     return (
       <VStack alignment="leading" spacing={1} modifiers={[padding({ all: 6 }), frame({ maxWidth: 1000, alignment: 'leading' }), widgetURL('onemore://')]}>
         <HStack spacing={6}>
-          <Text modifiers={[font({ family: DISPLAY, size: 30 }), lineLimit(1)]}>{String(props.todayCount)}</Text>
+          <Text modifiers={[font({ family: DISPLAY, size: 30 }), lineLimit(1)]}>{String(count)}</Text>
           <Text modifiers={[font({ size: 10, weight: 'bold', design: 'monospaced' }), kerning(1.5)]}>TODAY</Text>
         </HStack>
         <HStack spacing={4}>
@@ -111,7 +135,7 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
           <VStack alignment="leading" spacing={9}>
             <Text modifiers={label}>TODAY&apos;S COUNT</Text>
             <Text modifiers={[font({ family: DISPLAY, size: 80 }), minimumScaleFactor(0.5), lineLimit(1), layoutPriority(1), foregroundStyle(INK)]}>
-              {String(props.todayCount)}
+              {String(count)}
             </Text>
           </VStack>
           <VStack alignment="leading" spacing={4}>
@@ -159,7 +183,7 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
             layoutPriority(1),
             foregroundStyle(INK),
           ]}>
-          {String(props.todayCount)}
+          {String(count)}
         </Text>
         <Spacer />
         <HStack spacing={4}>
@@ -184,7 +208,7 @@ const OneMoreWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
       <HStack alignment="center">
         <Text modifiers={[font({ size: 9, weight: 'bold', design: 'monospaced' }), kerning(1), foregroundStyle(INK)]}>TODAY</Text>
         <Spacer />
-        <Text modifiers={[font({ family: DISPLAY, size: 32 }), lineLimit(1), foregroundStyle(INK)]}>{String(props.todayCount)}</Text>
+        <Text modifiers={[font({ family: DISPLAY, size: 32 }), lineLimit(1), foregroundStyle(INK)]}>{String(count)}</Text>
       </HStack>
       <Spacer />
       {renderButton(88)}

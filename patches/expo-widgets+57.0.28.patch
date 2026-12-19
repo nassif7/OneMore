@@ -1,0 +1,18 @@
+diff --git a/node_modules/expo-widgets/ios/Widgets/AppIntent.swift b/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
+index 972fa4f..2fdcaa6 100644
+--- a/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
++++ b/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
+@@ -85,6 +85,13 @@ struct WidgetUserInteraction: AppIntent {
+         return .result()
+       }
+       newTimeline[entryIndex] = newEntry
++      // OneMore patch: also merge the same props into every later entry, so state from the
++      // press is not lost when the timeline moves on to the next entry.
++      for index in newTimeline.indices where index > entryIndex {
++        if let laterProps = newTimeline[index]["props"] as? [String: Any] {
++          newTimeline[index]["props"] = laterProps.merging(newProps) { _, new in new }
++        }
++      }
+       WidgetsStorage.set(newTimeline, forKey: "__expo_widgets_\(source)_timeline")
+     }
+ 
