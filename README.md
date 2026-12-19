@@ -41,6 +41,18 @@ This command will move the starter code to the **app-example** directory and cre
 - If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
 - Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
 
+## Widgets
+
+The home and lock screen widget is `src/widgets/OneMoreWidget.tsx`. The app keeps it in sync from `src/services/widget.ts`, using the pure helpers in `src/helpers/widgetSync.ts`.
+
+### Native patch: `patches/expo-widgets+57.0.28.patch`
+
+`expo-widgets` is patched with [patch-package](https://github.com/ds300/patch-package). The `postinstall` script applies it on every `npm install` / `npm ci`, locally, in CI and on EAS Build. EAS installs dependencies before `expo prebuild` and `pod install`, and `AppIntent.swift` is compiled from `node_modules`, so no extra step is needed.
+
+- **What it changes:** in `ios/Widgets/AppIntent.swift` (`WidgetUserInteraction`), the props a button press returns are merged into the timeline entry that was on screen *and every later entry*. Nothing else is changed.
+- **Why:** unpatched, only the entry on screen keeps the press. When the timeline moves on to the next entry (every 30 minutes), the widget's count would drop back until the app runs again.
+- **Upgrading expo-widgets:** check whether upstream now does this. If it does, delete the patch. If not, re-create it with `npx patch-package expo-widgets --exclude '^package\.json$|bundle/build'`. The exclude keeps the locally built `bundle/build` out of the patch. If the patch no longer applies, `npm ci` fails in CI.
+
 ## Learn more
 
 To learn more about developing your project with Expo, look at the following resources:

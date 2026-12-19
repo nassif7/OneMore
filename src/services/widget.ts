@@ -1,8 +1,19 @@
 import { NUDGES } from '@/constants'
 import { toCalendarDateString } from '@/helpers'
-import { buildSnapshot, buildTimeline, carryForward, collectPending, mergePending, stripNulls } from '@/helpers/widgetSync'
+import { guessTag } from '@/helpers/tagGuess'
+import {
+  buildSnapshot,
+  buildTimeline,
+  carryForward,
+  collectPending,
+  collectPendingGuesses,
+  GuessAt,
+  mergePending,
+  stripNulls,
+} from '@/helpers/widgetSync'
 import { getNextNotificationTime } from '@/services/notifications'
-import { addLog, getDay } from '@/services/storage'
+import { getQuickTagPromptEnabled, getTagsEnabled } from '@/services/settings'
+import { addLog, getDay, getLastMonth } from '@/services/storage'
 import { TLogEntry } from '@/types'
 import OneMoreWidget from '@/widgets/OneMoreWidget'
 import { addUserInteractionListener } from 'expo-widgets'
@@ -19,13 +30,32 @@ export const onWidgetMerged = (listener: () => void): (() => void) => {
   return () => mergedListeners.delete(listener)
 }
 
+/**
+ * The widget's guess at a given time, or undefined when guessing is off. Same rule as Home: only
+ * when MOOD TAGS and ASK AFTER LOGGING are both on. Reads the last month once per sync.
+ */
+const loadGuessAt = async (): Promise<GuessAt | undefined> => {
+  try {
+    const [tagsOn, askOn] = await Promise.all([getTagsEnabled(), getQuickTagPromptEnabled()])
+    if (!tagsOn || !askOn) return undefined
+    const entries = Object.values(await getLastMonth()).flat()
+    return (date) => guessTag(entries, date)
+  } catch (error) {
+    console.error('[Widget] Failed to load the tag guess:', error)
+    return undefined
+  }
+}
+
 const doSync = async (): Promise<void> => {
   if (Platform.OS !== 'ios') return
   const now = new Date()
 
   // 1. Merge pending +1 taps into the main store. They are read from every timeline entry
-  //    (see collectPending), then filed under the day of their own timestamp.
-  const pending = collectPending(await OneMoreWidget.getTimeline())
+  //    (see collectPending), then filed under the day of their own timestamp, with the tag the
+  //    widget guessed when it was tapped, if any.
+  const firstRead = await OneMoreWidget.getTimeline()
+  const pending = collectPending(firstRead)
+  const guesses = collectPendingGuesses(firstRead)
   let merged = 0
   if (pending.length > 0) {
     const existingByDate: Record<string, TLogEntry[]> = {}
@@ -33,8 +63,8 @@ const doSync = async (): Promise<void> => {
       const dateStr = toCalendarDateString(new Date(ts))
       if (!(dateStr in existingByDate)) existingByDate[dateStr] = await getDay(new Date(ts))
     }
-    for (const { ts } of mergePending(pending, existingByDate)) {
-      await addLog(new Date(ts), ts)
+    for (const { ts, tags } of mergePending(pending, existingByDate, guesses)) {
+      await addLog(new Date(ts), ts, tags)
       merged += 1
     }
   }
@@ -44,10 +74,12 @@ const doSync = async (): Promise<void> => {
   const today = await getDay(now)
   const nextAt = await getNextNotificationTime().catch(() => null)
   const line = NUDGES[Math.floor(Math.random() * NUDGES.length)]
-  const stillPending = carryForward(collectPending(await OneMoreWidget.getTimeline()), pending)
-  OneMoreWidget.updateTimeline(
-    buildTimeline(buildSnapshot(today, stillPending, now, { interactive: isInteractive(), nextAt, line }), now).map(stripNulls),
-  )
+  const interactive = isInteractive()
+  const guessAt = interactive ? await loadGuessAt() : undefined // no buttons on iOS 16, so no guess
+  const latest = await OneMoreWidget.getTimeline()
+  const stillPending = carryForward(collectPending(latest), pending)
+  const snapshot = buildSnapshot(today, stillPending, now, { interactive, nextAt, line, pendingGuesses: collectPendingGuesses(latest) })
+  OneMoreWidget.updateTimeline(buildTimeline(snapshot, now, guessAt).map(stripNulls))
 
   if (merged > 0) mergedListeners.forEach((l) => l())
 }
