@@ -1,9 +1,5 @@
 // ─── Component Props ──────────────────────────────────────────────────────────
 
-export interface AnimatedSplashScreenProps {
-  onFinished: () => void
-}
-
 export interface CalendarSheetProps {
   visible: boolean
   selectedDateStr: string
