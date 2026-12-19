@@ -1,4 +1,6 @@
 import TagPicker from '@/components/TagPicker'
+import TagPickerFooter from '@/components/TagPickerFooter'
+import useTagLimitFlash from '@/hooks/useTagLimitFlash'
 import { formatTime } from '@/services/stats'
 import { TimePickerSheetProps } from '@/types'
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker'
@@ -22,6 +24,7 @@ export default function TimePickerSheet({
   onClose,
 }: TimePickerSheetProps) {
   const [showAndroidPicker, setShowAndroidPicker] = useState(false)
+  const { showLimit, flashLimit } = useTagLimitFlash()
 
   useEffect(() => {
     if (visible) setShowAndroidPicker(false)
@@ -59,8 +62,8 @@ export default function TimePickerSheet({
         {tagsEnabled && (
           <>
             <Text style={styles.sectionLabel}>TAG</Text>
-            {/* Single-select for now: show the first tag, and save the choice as a one-item list. */}
-            <TagPicker value={tags?.[0]} onChange={(tag) => onTagsChange(tag ? [tag] : [])} />
+            <TagPicker value={tags ?? []} onChange={onTagsChange} onLimit={flashLimit} />
+            <TagPickerFooter count={tags?.length ?? 0} showLimit={showLimit} />
           </>
         )}
       </View>

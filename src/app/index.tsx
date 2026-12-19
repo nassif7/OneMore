@@ -2,6 +2,7 @@ import { BottomNav, QuickTagSheet, ScreenHeader } from '@/components'
 import CounterBlock from '@/components/CounterBlock'
 import NudgeBox from '@/components/NudgeBox'
 import SmokeButton from '@/components/SmokeButton'
+import { sameTags } from '@/helpers/tags'
 import useQuickTagPromptEnabled from '@/hooks/useQuickTagPromptEnabled'
 import useSmokeLogger from '@/hooks/useSmokeLogger'
 import useTagsEnabled from '@/hooks/useTagsEnabled'
@@ -50,18 +51,24 @@ export default function HomeScreen() {
     onScheduled: loadNudgeData,
   })
 
-  const handleTagSelect = async (tagId: TagId) => {
-    if (!quickTagEntry) return
+  // Writes only when the selection differs from the entry's stored tags (order counts).
+  const saveQuickTags = async (entry: TLogEntry, tags: TagId[]) => {
+    if (sameTags(tags, entry.tags ?? [])) return
     try {
-      await setTags(new Date(quickTagEntry.ts), quickTagEntry.id, [tagId])
+      await setTags(new Date(entry.ts), entry.id, tags)
     } catch (error) {
-      console.error('[HomeScreen] Failed to set tag:', error)
-    } finally {
-      setQuickTagEntry(null)
+      console.error('[HomeScreen] Failed to set tags:', error)
     }
   }
 
+  const handleQuickTagDone = async (tags: TagId[]) => {
+    if (quickTagEntry) await saveQuickTags(quickTagEntry, tags)
+    setQuickTagEntry(null)
+  }
+
+  // SKIP saves an empty selection the same way DONE would, without closing, so the skip nudge can show.
   const handleSkip = () => {
+    if (quickTagEntry) saveQuickTags(quickTagEntry, [])
     if (!skipNudgeShown) {
       setSkipNudgeShownState(true)
       setSkipNudgeShown().catch((error) => console.error('[HomeScreen] Failed to save skip nudge state:', error))
@@ -80,8 +87,9 @@ export default function HomeScreen() {
       <SmokeButton onPress={handleSmoke} />
       <QuickTagSheet
         visible={quickTagEntry !== null}
+        initialTags={quickTagEntry?.tags ?? []}
         showSkipNudge={!skipNudgeShown}
-        onSelect={handleTagSelect}
+        onDone={handleQuickTagDone}
         onSkip={handleSkip}
         onDisablePrompt={() => setQuickPromptEnabled(false)}
         onClose={() => setQuickTagEntry(null)}

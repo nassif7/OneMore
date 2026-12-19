@@ -101,14 +101,25 @@ export interface WeekBarChartProps {
 }
 
 export interface TagPickerProps {
-  value?: TagId
-  onChange: (tag: TagId | undefined) => void
+  value: TagId[]
+  onChange: (tags: TagId[]) => void
+  /** Called instead of onChange when a new tag is tapped while MAX_TAGS are already picked. */
+  onLimit?: () => void
+}
+
+export interface TagPickerFooterProps {
+  count: number
+  /** Shows the red "MAX 2" box next to the count. */
+  showLimit: boolean
 }
 
 export interface QuickTagSheetProps {
   visible: boolean
+  /** The logged entry's tags; the selection starts from these each time the sheet opens. */
+  initialTags: TagId[]
   showSkipNudge: boolean
-  onSelect: (tag: TagId) => void
+  /** DONE, backdrop tap, swipe-down and back all hand over the current selection. */
+  onDone: (tags: TagId[]) => void
   onSkip: () => void
   onDisablePrompt: () => void
   onClose: () => void
