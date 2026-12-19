@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/nassif7/OneMore/compare/v1.3.0...v1.4.0) (2026-12-19)
+
+
+### Features
+
+* pick up to two tags per cigarette ([#24](https://github.com/nassif7/OneMore/issues/24)) ([04ba372](https://github.com/nassif7/OneMore/commit/04ba372978420a628b624b0156801ffe92942720))
+
 ## [1.3.0](https://github.com/nassif7/OneMore/compare/v1.2.0...v1.3.0) (2026-11-25)
 
 
