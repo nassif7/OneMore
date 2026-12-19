@@ -5,6 +5,7 @@ import SmokeButton from '@/components/SmokeButton'
 import { sameTags } from '@/helpers/tags'
 import useQuickTagPromptEnabled from '@/hooks/useQuickTagPromptEnabled'
 import useSmokeLogger from '@/hooks/useSmokeLogger'
+import useTagGuess from '@/hooks/useTagGuess'
 import useTagsEnabled from '@/hooks/useTagsEnabled'
 import useTodayTimes from '@/hooks/useTodayTimes'
 import { getNextNotificationTime } from '@/services/notifications'
@@ -23,6 +24,10 @@ export default function HomeScreen() {
   const { entries, setEntries } = useTodayTimes()
   const { enabled: tagsEnabled } = useTagsEnabled()
   const { enabled: quickPromptEnabled, setEnabled: setQuickPromptEnabled } = useQuickTagPromptEnabled()
+  // The tag guess only runs with tags on and ASK AFTER LOGGING on.
+  const guessEnabled = tagsEnabled && quickPromptEnabled
+  const guess = useTagGuess(guessEnabled, entries)
+  const [loggedGuess, setLoggedGuess] = useState<TagId | null>(null)
 
   const loadNudgeData = useCallback(async () => {
     try {
@@ -50,6 +55,13 @@ export default function HomeScreen() {
     },
     onScheduled: loadNudgeData,
   })
+
+  // Logs with exactly the guess the button shows at this moment, and never with a guess when guessing is off.
+  const handleSmokePress = () => {
+    const tagGuess = guessEnabled ? guess : null
+    setLoggedGuess(tagGuess)
+    return handleSmoke(tagGuess ? [tagGuess] : undefined)
+  }
 
   // Writes only when the selection differs from the entry's stored tags (order counts).
   const saveQuickTags = async (entry: TLogEntry, tags: TagId[]) => {
@@ -84,10 +96,11 @@ export default function HomeScreen() {
       <ScreenHeader showDate onAbout={() => router.push('/about')} />
       <CounterBlock count={count} avgGap={avgGap} timeSinceLast={timeSinceLast} />
       <NudgeBox nextNotificationTime={nextNotificationTime} nudge={nudge} />
-      <SmokeButton onPress={handleSmoke} />
+      <SmokeButton guess={guess} onPress={handleSmokePress} />
       <QuickTagSheet
         visible={quickTagEntry !== null}
         initialTags={quickTagEntry?.tags ?? []}
+        guessedTag={loggedGuess ?? undefined}
         showSkipNudge={!skipNudgeShown}
         onDone={handleQuickTagDone}
         onSkip={handleSkip}

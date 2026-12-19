@@ -2,12 +2,17 @@
 // does not treat it as a route. Everything except the screen's own logic is stubbed.
 import HomeScreen from '@/app/index'
 import { setTags } from '@/services/storage'
-import { QuickTagSheetProps, TLogEntry, UseSmokeLoggerProps } from '@/types'
+import { QuickTagSheetProps, SmokeButtonProps, TagId, TLogEntry, UseSmokeLoggerProps } from '@/types'
 import React from 'react'
 import { act, create } from 'react-test-renderer'
 
 const mockSheet: { props?: QuickTagSheetProps } = {}
 const mockLogger: { props?: UseSmokeLoggerProps } = {}
+const mockButton: { props?: SmokeButtonProps } = {}
+const mockHandleSmoke = jest.fn((_tags?: TagId[]) => Promise.resolve())
+// What the settings and the tag guess return; each test can change them.
+const mockState = { tagsEnabled: true, quickPrompt: true, guess: null as TagId | null }
+const mockUseTagGuess = jest.fn((enabled: boolean) => (enabled ? mockState.guess : null))
 
 jest.mock('@/components', () => ({
   BottomNav: () => null,
@@ -19,20 +24,27 @@ jest.mock('@/components', () => ({
 }))
 jest.mock('@/components/CounterBlock', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/NudgeBox', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/SmokeButton', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/SmokeButton', () => ({
+  __esModule: true,
+  default: (props: SmokeButtonProps) => {
+    mockButton.props = props
+    return null
+  },
+}))
 jest.mock('@/hooks/useSmokeLogger', () => ({
   __esModule: true,
   default: (props: UseSmokeLoggerProps) => {
     mockLogger.props = props
-    return { nudge: 'GO ON THEN.', handleSmoke: jest.fn() }
+    return { nudge: 'GO ON THEN.', handleSmoke: mockHandleSmoke }
   },
 }))
 jest.mock('@/hooks/useTodayTimes', () => {
   const entries: TLogEntry[] = []
   return { __esModule: true, default: () => ({ entries, setEntries: jest.fn() }) }
 })
-jest.mock('@/hooks/useTagsEnabled', () => ({ __esModule: true, default: () => ({ enabled: true }) }))
-jest.mock('@/hooks/useQuickTagPromptEnabled', () => ({ __esModule: true, default: () => ({ enabled: true, setEnabled: jest.fn() }) }))
+jest.mock('@/hooks/useTagsEnabled', () => ({ __esModule: true, default: () => ({ enabled: mockState.tagsEnabled }) }))
+jest.mock('@/hooks/useQuickTagPromptEnabled', () => ({ __esModule: true, default: () => ({ enabled: mockState.quickPrompt, setEnabled: jest.fn() }) }))
+jest.mock('@/hooks/useTagGuess', () => ({ __esModule: true, default: (enabled: boolean) => mockUseTagGuess(enabled) }))
 jest.mock('@/services/notifications', () => ({ getNextNotificationTime: () => Promise.resolve(null) }))
 jest.mock('@/services/settings', () => ({ getSkipNudgeShown: () => Promise.resolve(true), setSkipNudgeShown: () => Promise.resolve() }))
 jest.mock('@/services/stats', () => ({ getAvgGap: () => 'N/A', getTimeSinceLast: () => '' }))
@@ -49,7 +61,12 @@ const renderAndLog = async (entry: TLogEntry) => {
   expect(mockSheet.props!.visible).toBe(true)
 }
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockState.tagsEnabled = true
+  mockState.quickPrompt = true
+  mockState.guess = null
+})
 
 describe('HomeScreen quick tag sheet', () => {
   it('opens with the logged entry tags as initialTags', async () => {
@@ -105,5 +122,94 @@ describe('HomeScreen quick tag sheet', () => {
       mockSheet.props!.onSkip()
     })
     expect(setTags).not.toHaveBeenCalled()
+  })
+})
+
+describe('HomeScreen tag guess', () => {
+  const render = async () => {
+    await act(async () => {
+      create(<HomeScreen />)
+    })
+  }
+  const pressButton = async () => {
+    await act(async () => {
+      await mockButton.props!.onPress()
+    })
+  }
+
+  it('shows the guess on the button and logs exactly [guess]', async () => {
+    mockState.guess = 'COFFEE'
+    await render()
+    expect(mockUseTagGuess).toHaveBeenLastCalledWith(true)
+    expect(mockButton.props!.guess).toBe('COFFEE')
+
+    await pressButton()
+    expect(mockHandleSmoke).toHaveBeenCalledWith(['COFFEE'])
+  })
+
+  it('opens the sheet with the guess already on and labelled', async () => {
+    mockState.guess = 'COFFEE'
+    await render()
+    await pressButton()
+    // The logger hands back the new entry, saved with the guess.
+    await act(async () => {
+      mockLogger.props!.onSmoked([{ id: 'n', ts: 5000, tags: ['COFFEE'] }])
+    })
+    expect(mockSheet.props!.visible).toBe(true)
+    expect(mockSheet.props!.initialTags).toEqual(['COFFEE'])
+    expect(mockSheet.props!.guessedTag).toBe('COFFEE')
+  })
+
+  it('SKIP after a guess saves []', async () => {
+    mockState.guess = 'COFFEE'
+    await render()
+    await pressButton()
+    await act(async () => {
+      mockLogger.props!.onSmoked([{ id: 'n', ts: 5000, tags: ['COFFEE'] }])
+    })
+    await act(async () => {
+      mockSheet.props!.onSkip()
+    })
+    expect(setTags).toHaveBeenCalledWith(new Date(5000), 'n', [])
+  })
+
+  it('DONE with the guess left on writes nothing more', async () => {
+    mockState.guess = 'COFFEE'
+    await render()
+    await pressButton()
+    await act(async () => {
+      mockLogger.props!.onSmoked([{ id: 'n', ts: 5000, tags: ['COFFEE'] }])
+    })
+    await act(async () => {
+      await mockSheet.props!.onDone(['COFFEE'])
+    })
+    expect(setTags).not.toHaveBeenCalled()
+  })
+
+  it('with no guess the button shows ONE MORE and the log is untagged', async () => {
+    await render()
+    expect(mockButton.props!.guess).toBeNull()
+    await pressButton()
+    expect(mockHandleSmoke).toHaveBeenCalledWith(undefined)
+  })
+
+  it('with ASK AFTER LOGGING off: no guess and an untagged log', async () => {
+    mockState.quickPrompt = false
+    mockState.guess = 'COFFEE'
+    await render()
+    expect(mockUseTagGuess).toHaveBeenLastCalledWith(false)
+    expect(mockButton.props!.guess).toBeNull()
+    await pressButton()
+    expect(mockHandleSmoke).toHaveBeenCalledWith(undefined)
+  })
+
+  it('with tags disabled: no guess and an untagged log', async () => {
+    mockState.tagsEnabled = false
+    mockState.guess = 'COFFEE'
+    await render()
+    expect(mockUseTagGuess).toHaveBeenLastCalledWith(false)
+    expect(mockButton.props!.guess).toBeNull()
+    await pressButton()
+    expect(mockHandleSmoke).toHaveBeenCalledWith(undefined)
   })
 })

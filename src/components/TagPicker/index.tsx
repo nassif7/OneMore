@@ -10,9 +10,9 @@ const COLUMNS = 3
 
 // ─── Tag Picker ───────────────────────────────────────────────────────────────
 // Multi-select, up to MAX_TAGS. Tapping a picked tile removes it; a new tile past the limit is
-// ignored and onLimit is called instead.
+// ignored and onLimit is called instead. `guessedTag` puts a red GUESS box on that tile while picked.
 
-export default function TagPicker({ value, onChange, onLimit }: TagPickerProps) {
+export default function TagPicker({ value, onChange, onLimit, guessedTag }: TagPickerProps) {
   const handlePress = (id: TagId) => {
     const { tags, hitLimit } = toggleTag(value, id)
     if (hitLimit) onLimit?.()
@@ -23,6 +23,7 @@ export default function TagPicker({ value, onChange, onLimit }: TagPickerProps) 
     <View style={styles.grid}>
       {TAGS.map((t, i) => {
         const isActive = value.includes(t.id)
+        const isGuess = isActive && t.id === guessedTag
         const isLastColumn = (i + 1) % COLUMNS === 0
         const isLastRow = i >= TAGS.length - (TAGS.length % COLUMNS || COLUMNS)
         const Icon = t.icon
@@ -36,7 +37,13 @@ export default function TagPicker({ value, onChange, onLimit }: TagPickerProps) 
             accessibilityRole="checkbox"
             accessibilityState={{ checked: isActive }}
             accessibilityLabel={t.label}
+            accessibilityHint={isGuess ? 'Guessed from the time of day' : undefined}
           >
+            {isGuess && (
+              <View style={styles.guessBox}>
+                <Text style={styles.guessText}>GUESS</Text>
+              </View>
+            )}
             <Icon size={24} strokeWidth={3} color={isActive ? '#fff' : '#000'} />
             <Text style={[styles.label, isActive && styles.labelActive]}>{t.label}</Text>
           </TouchableOpacity>
@@ -67,6 +74,20 @@ const styles = StyleSheet.create({
   },
   tileActive: {
     backgroundColor: '#000',
+  },
+  guessBox: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: '#C0392B',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  guessText: {
+    fontFamily: 'SpaceMono',
+    fontSize: 8,
+    letterSpacing: 1,
+    color: '#fff',
   },
   tileBorderRight: {
     borderRightWidth: 2,

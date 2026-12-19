@@ -28,16 +28,26 @@ const WEIGHTED_TAGS: TagId[] = [
 
 const randomInt = (min: number, max: number): number => Math.floor(Math.random() * (max - min + 1)) + min
 
-const randomTag = (): TagId | undefined => {
+// Tags follow the time of day (coffee in the morning, after-meal at lunch, drinking at night), so
+// the tag guess on Home has a habit to find in screenshot data. Other hours use the general mix.
+const tagPoolForHour = (hour: number): TagId[] => {
+  if (hour >= 6 && hour < 10) return ['COFFEE', 'COFFEE', 'COFFEE', 'COFFEE', 'STRESSED']
+  if (hour >= 12 && hour < 15) return ['AFTER_MEAL', 'AFTER_MEAL', 'AFTER_MEAL', 'AFTER_MEAL', 'SOCIAL']
+  if (hour >= 20) return ['DRINKING', 'DRINKING', 'DRINKING', 'DRINKING', 'SOCIAL']
+  return WEIGHTED_TAGS
+}
+
+const randomTag = (hour: number): TagId | undefined => {
   if (Math.random() > 0.55) return undefined
-  return WEIGHTED_TAGS[randomInt(0, WEIGHTED_TAGS.length - 1)]
+  const pool = tagPoolForHour(hour)
+  return pool[randomInt(0, pool.length - 1)]
 }
 
 // About 1 in 5 tagged entries gets a second, different tag, so screenshots show two pills.
 const SECOND_TAG_CHANCE = 0.2
 
-const randomTags = (): TagId[] => {
-  const first = randomTag()
+const randomTags = (hour: number): TagId[] => {
+  const first = randomTag(hour)
   if (!first) return []
   if (Math.random() >= SECOND_TAG_CHANCE) return [first]
   const others = WEIGHTED_TAGS.filter((t) => t !== first)
@@ -70,7 +80,7 @@ const generateDayEntries = (date: Date, now: Date): TLogEntry[] => {
   let ts = rangeStart + randomInt(0, 60) * 60000
 
   while (ts <= rangeEnd && entries.length < MAX_ENTRIES_PER_DAY) {
-    const tags = randomTags()
+    const tags = randomTags(new Date(ts).getHours())
     entries.push(tags.length > 0 ? { id: generateEntryId(), ts, tags } : { id: generateEntryId(), ts })
     const gapMinutes = Math.max(MIN_GAP_MINUTES, AVG_GAP_MINUTES + randomInt(-GAP_VARIANCE_MINUTES, GAP_VARIANCE_MINUTES))
     ts += gapMinutes * 60000

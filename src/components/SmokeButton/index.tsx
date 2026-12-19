@@ -1,10 +1,14 @@
+import { TAG_MAP } from '@/constants/tags'
 import { SmokeButtonProps } from '@/types'
 import React from 'react'
 import { Animated, StyleSheet, Text, TouchableOpacity, useAnimatedValue, View } from 'react-native'
 
 // ─── Smoke Button ─────────────────────────────────────────────────────────────
+// With a tag guess the face reads "+ <icon> <TAG>" instead of "ONE MORE"; everything else is the same.
 
-export default function SmokeButton({ onPress }: SmokeButtonProps) {
+export default function SmokeButton({ onPress, guess }: SmokeButtonProps) {
+  const meta = guess ? TAG_MAP[guess] : null
+  const GuessIcon = meta?.icon
   const buttonScale = useAnimatedValue(1)
   const flashOpacity = useAnimatedValue(0)
 
@@ -45,8 +49,24 @@ export default function SmokeButton({ onPress }: SmokeButtonProps) {
     <>
       <View style={styles.container}>
         <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-          <TouchableOpacity onPress={handlePress} activeOpacity={0.85} style={styles.button}>
-            <Text style={styles.buttonText}>{'+\nONE MORE'}</Text>
+          <TouchableOpacity
+            onPress={handlePress}
+            activeOpacity={0.85}
+            style={styles.button}
+            accessibilityRole="button"
+            accessibilityLabel={meta ? `One more, ${meta.label.toLowerCase()}` : 'One more'}
+          >
+            {meta && GuessIcon ? (
+              <View style={styles.guess}>
+                <Text style={styles.buttonText}>+</Text>
+                <GuessIcon size={34} strokeWidth={3} color="#fff" />
+                <Text style={styles.buttonText} numberOfLines={1} adjustsFontSizeToFit>
+                  {meta.label}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.buttonText}>{'+\nONE MORE'}</Text>
+            )}
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -84,6 +104,11 @@ const styles = StyleSheet.create({
     elevation: 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  guess: {
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 20,
   },
   buttonText: {
     fontFamily: 'BebasNeue',
