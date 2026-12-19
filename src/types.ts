@@ -111,6 +111,8 @@ export interface TagPickerFooterProps {
   count: number
   /** Shows the red "MAX 2" box next to the count. */
   showLimit: boolean
+  /** Which sheet it sits in: 'quick' (Home, closes by swiping down) or 'edit' (History, saves with SAVE). */
+  context?: 'quick' | 'edit'
 }
 
 export interface QuickTagSheetProps {

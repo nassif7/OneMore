@@ -63,7 +63,7 @@ export default function TimePickerSheet({
           <>
             <Text style={styles.sectionLabel}>TAG</Text>
             <TagPicker value={tags ?? []} onChange={onTagsChange} onLimit={flashLimit} />
-            <TagPickerFooter count={tags?.length ?? 0} showLimit={showLimit} />
+            <TagPickerFooter count={tags?.length ?? 0} showLimit={showLimit} context="edit" />
           </>
         )}
       </View>

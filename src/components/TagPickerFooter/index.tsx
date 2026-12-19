@@ -7,9 +7,14 @@ import { StyleSheet, Text, View } from 'react-native'
 // Sits under the TagPicker grid in both tag sheets: "N OF 2" on the left, a hint on the right,
 // and a red "MAX 2" box next to the count while a tap past the limit is being ignored.
 
-const HINTS = ['PICK UP TO TWO.', 'TAP ONE MORE, OR SWIPE DOWN.', "THAT'S THE LOT."]
+// The 1-tag hint names how that sheet is finished: swiping down on Home, SAVE in History.
+const HINTS = {
+  quick: ['PICK UP TO TWO.', 'TAP ONE MORE, OR SWIPE DOWN.', "THAT'S THE LOT."],
+  edit: ['PICK UP TO TWO.', 'PICK ONE MORE, OR SAVE.', "THAT'S THE LOT."],
+}
 
-export default function TagPickerFooter({ count, showLimit }: TagPickerFooterProps) {
+export default function TagPickerFooter({ count, showLimit, context = 'quick' }: TagPickerFooterProps) {
+  const hints = HINTS[context]
   return (
     <View style={styles.footer}>
       <View style={styles.countRow}>
@@ -20,7 +25,7 @@ export default function TagPickerFooter({ count, showLimit }: TagPickerFooterPro
           </View>
         )}
       </View>
-      <Text style={styles.hint}>{HINTS[Math.min(count, HINTS.length - 1)]}</Text>
+      <Text style={styles.hint}>{hints[Math.min(count, hints.length - 1)]}</Text>
     </View>
   )
 }

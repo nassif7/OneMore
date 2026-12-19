@@ -27,6 +27,12 @@ describe('TimePickerSheet tags', () => {
     expect(texts(tree)).toContain('2 OF 2')
   })
 
+  it('uses the edit hint, pointing to SAVE rather than swipe-down', () => {
+    const { tree } = render(['COFFEE'])
+    expect(texts(tree)).toContain('PICK ONE MORE, OR SAVE.')
+    expect(texts(tree)).not.toContain('TAP ONE MORE, OR SWIPE DOWN.')
+  })
+
   it('removes one tag and keeps the other', () => {
     const { tree, onTagsChange } = render(['COFFEE', 'STRESSED'])
     act(() => tile(tree, 'COFFEE').props.onPress())
