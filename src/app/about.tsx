@@ -1,7 +1,7 @@
 import { ConfirmModal, ScreenHeader, Toggle } from '@/components'
 import useQuickTagPromptEnabled from '@/hooks/useQuickTagPromptEnabled'
 import useTagsEnabled from '@/hooks/useTagsEnabled'
-import { clearDemoData, seedDemoData } from '@/services/devSeed'
+import { clearDemoData, seedDemoData, seedLegacyGuessDemo } from '@/services/devSeed'
 import { clearAllData } from '@/services/storage'
 import { syncWidget } from '@/services/widget'
 import { router } from 'expo-router'
@@ -41,6 +41,26 @@ export default function AboutScreen() {
       console.error('[AboutScreen] Failed to clear demo data:', error)
       Alert.alert('ERROR', 'Failed to clear demo data.')
     }
+  }
+
+  const handleSeedLegacyGuess = () => {
+    Alert.alert('SEED GUESS DEMO (LEGACY)', 'This deletes ALL logs, then writes 28 days in the old single-tag format.', [
+      { text: 'CANCEL', style: 'cancel' },
+      {
+        text: 'SEED',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const days = await seedLegacyGuessDemo()
+            syncWidget()
+            Alert.alert('DEMO DATA', `Wrote ${days} day(s) in the old format. Home should guess COFFEE now.`)
+          } catch (error) {
+            console.error('[AboutScreen] Failed to seed legacy guess demo:', error)
+            Alert.alert('ERROR', 'Failed to seed legacy guess demo.')
+          }
+        },
+      },
+    ])
   }
 
   useEffect(() => {
@@ -105,6 +125,9 @@ export default function AboutScreen() {
                 <Text style={styles.devButtonText}>CLEAR DEMO DATA</Text>
               </TouchableOpacity>
             </View>
+            <TouchableOpacity style={[styles.devButton, styles.devButtonWide]} onPress={handleSeedLegacyGuess}>
+              <Text style={styles.devButtonText}>SEED GUESS DEMO (LEGACY)</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -267,6 +290,9 @@ const styles = StyleSheet.create({
     borderColor: '#999',
     paddingVertical: 8,
     alignItems: 'center',
+  },
+  devButtonWide: {
+    flex: 0, // full width under the row, sized by its text
   },
   devButtonText: {
     fontFamily: 'BebasNeue',
