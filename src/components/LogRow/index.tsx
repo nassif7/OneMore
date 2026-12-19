@@ -7,7 +7,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 // ─── Log Row ──────────────────────────────────────────────────────────────────
 
-export default function LogRow({ id, index, time, tag, gapMs, avgGapMs, onEdit, onDelete }: LogRowProps) {
+export default function LogRow({ id, index, time, tags, gapMs, avgGapMs, onEdit, onDelete }: LogRowProps) {
   const ratio = gapMs !== null && avgGapMs !== null && gapMs > 0 ? gapMs / avgGapMs : null
 
   const color = getGapColor(ratio)
@@ -26,7 +26,7 @@ export default function LogRow({ id, index, time, tag, gapMs, avgGapMs, onEdit, 
       <View style={styles.main}>
         <Text style={[styles.time, { color: textColor }]}>{time}</Text>
         {gapMs !== null && <Text style={[styles.gap, { color: subTextColor }]}>+{formatGap(gapMs)} since last</Text>}
-        {tag && <TagBadge tag={tag} color={subTextColor} />}
+        {tags?.map((tag) => <TagBadge key={tag} tag={tag} color={subTextColor} />)}
       </View>
 
       {/* Actions */}

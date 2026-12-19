@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Notifications from 'expo-notifications'
-import { addLog, clearAllData, deleteLog, editLog, getDay, keyForDate, logCigarette, setTag } from './storage'
+import { addLog, clearAllData, deleteLog, editLog, getDay, keyForDate, logCigarette, setTags } from './storage'
 
 jest.mock('expo-notifications', () => ({
   cancelAllScheduledNotificationsAsync: jest.fn(),
@@ -75,17 +75,28 @@ describe('backward compatibility with legacy data', () => {
 describe('addLog', () => {
   it('creates a fresh generated id (not derived from timestamp) and inserts in sorted position', async () => {
     await addLog(TEST_DATE, 3000)
-    const updated = await addLog(TEST_DATE, 1000, 'COFFEE')
+    const updated = await addLog(TEST_DATE, 1000, ['COFFEE'])
 
     expect(updated.map((e) => e.ts)).toEqual([1000, 3000])
     expect(updated[0].id).not.toBe('1000')
-    expect(updated[0].tag).toBe('COFFEE')
+    expect(updated[0].tags).toEqual(['COFFEE'])
+  })
+
+  it('normalizes tags and writes no key for an empty or all-invalid list', async () => {
+    await addLog(TEST_DATE, 1000, ['COFFEE', 'COFFEE', 'NOPE' as never, 'BORED', 'SOCIAL'])
+    await addLog(TEST_DATE, 2000, [])
+    await addLog(TEST_DATE, 3000, ['NOPE' as never])
+
+    const raw = JSON.parse((await AsyncStorage.getItem(keyForDate(TEST_DATE))) as string)
+    expect(raw[0].tags).toEqual(['COFFEE', 'BORED'])
+    expect('tags' in raw[1]).toBe(false)
+    expect('tags' in raw[2]).toBe(false)
   })
 })
 
 describe('editLog', () => {
   it('matches by id, updates only that entry, leaves others and their tags untouched', async () => {
-    const afterFirst = await addLog(TEST_DATE, 1000, 'BORED')
+    const afterFirst = await addLog(TEST_DATE, 1000, ['BORED'])
     const afterSecond = await addLog(TEST_DATE, 2000)
     const targetId = afterSecond.find((e) => e.ts === 2000)!.id
     const otherId = afterFirst[0].id
@@ -96,7 +107,7 @@ describe('editLog', () => {
     const other = updated.find((e) => e.id === otherId)!
     expect(edited.ts).toBe(5000)
     expect(other.ts).toBe(1000)
-    expect(other.tag).toBe('BORED')
+    expect(other.tags).toEqual(['BORED'])
   })
 })
 
@@ -113,23 +124,77 @@ describe('deleteLog', () => {
   })
 })
 
-describe('setTag', () => {
-  it('sets a tag on an untagged entry', async () => {
+describe('setTags', () => {
+  it('sets tags on an untagged entry', async () => {
     const created = await addLog(TEST_DATE, 1000)
-    const updated = await setTag(TEST_DATE, created[0].id, 'STRESSED')
-    expect(updated[0].tag).toBe('STRESSED')
+    const updated = await setTags(TEST_DATE, created[0].id, ['STRESSED'])
+    expect(updated[0].tags).toEqual(['STRESSED'])
   })
 
-  it('clears an existing tag', async () => {
-    const created = await addLog(TEST_DATE, 1000, 'STRESSED')
-    const updated = await setTag(TEST_DATE, created[0].id, undefined)
-    expect('tag' in updated[0]).toBe(false)
+  it('replaces existing tags, normalizing the new list', async () => {
+    const created = await addLog(TEST_DATE, 1000, ['STRESSED'])
+    const updated = await setTags(TEST_DATE, created[0].id, ['COFFEE', 'COFFEE', 'BORED', 'SOCIAL'])
+    expect(updated[0].tags).toEqual(['COFFEE', 'BORED'])
+  })
+
+  it('clears tags with an empty list, removing the key from storage', async () => {
+    const created = await addLog(TEST_DATE, 1000, ['STRESSED', 'BORED'])
+    const updated = await setTags(TEST_DATE, created[0].id, [])
+    expect('tags' in updated[0]).toBe(false)
+
+    const raw = JSON.parse((await AsyncStorage.getItem(keyForDate(TEST_DATE))) as string)
+    expect('tags' in raw[0]).toBe(false)
+  })
+
+  it('leaves other entries untouched', async () => {
+    await addLog(TEST_DATE, 1000, ['BORED'])
+    const created = await addLog(TEST_DATE, 2000)
+    const updated = await setTags(TEST_DATE, created[1].id, ['COFFEE'])
+    expect(updated[0].tags).toEqual(['BORED'])
+    expect(updated[1].tags).toEqual(['COFFEE'])
   })
 
   it('is a no-op for an unknown id', async () => {
     const created = await addLog(TEST_DATE, 1000)
-    const updated = await setTag(TEST_DATE, 'nonexistent-id', 'BORED')
+    const updated = await setTags(TEST_DATE, 'nonexistent-id', ['BORED'])
     expect(updated).toEqual(created)
+  })
+})
+
+describe('migrating stored days from tag to tags', () => {
+  it('rewriting a day with old entries saves them as tags and loses nothing', async () => {
+    const key = keyForDate(TEST_DATE)
+    await AsyncStorage.setItem(
+      key,
+      JSON.stringify([500, { id: 'old', ts: 1000, tag: 'BORED' }, { id: 'plain', ts: 1500 }, { id: 'new', ts: 2000, tags: ['COFFEE', 'SOCIAL'] }]),
+    )
+
+    await addLog(TEST_DATE, 3000)
+
+    const raw = JSON.parse((await AsyncStorage.getItem(key)) as string)
+    expect(raw).toHaveLength(5)
+    expect(raw.slice(0, 4)).toEqual([
+      { id: '500', ts: 500 },
+      { id: 'old', ts: 1000, tags: ['BORED'] },
+      { id: 'plain', ts: 1500 },
+      { id: 'new', ts: 2000, tags: ['COFFEE', 'SOCIAL'] },
+    ])
+    expect(raw.some((e: Record<string, unknown>) => 'tag' in e)).toBe(false)
+  })
+
+  it('logCigarette keeps the old tags of earlier entries that day', async () => {
+    const key = keyForDate(new Date())
+    await AsyncStorage.setItem(key, JSON.stringify([{ id: 'old', ts: 1000, tag: 'STRESSED' }]))
+
+    const entries = await logCigarette()
+
+    expect(entries[0]).toEqual({ id: 'old', ts: 1000, tags: ['STRESSED'] })
+    expect('tags' in entries[1]).toBe(false)
+  })
+
+  it('logCigarette can store tags on the new entry', async () => {
+    const entries = await logCigarette(['COFFEE'])
+    expect(entries[0].tags).toEqual(['COFFEE'])
   })
 })
 

@@ -59,7 +59,8 @@ const generateDayEntries = (date: Date, now: Date): TLogEntry[] => {
   let ts = rangeStart + randomInt(0, 60) * 60000
 
   while (ts <= rangeEnd && entries.length < MAX_ENTRIES_PER_DAY) {
-    entries.push({ id: generateEntryId(), ts, tag: randomTag() })
+    const tag = randomTag()
+    entries.push(tag ? { id: generateEntryId(), ts, tags: [tag] } : { id: generateEntryId(), ts })
     const gapMinutes = Math.max(MIN_GAP_MINUTES, AVG_GAP_MINUTES + randomInt(-GAP_VARIANCE_MINUTES, GAP_VARIANCE_MINUTES))
     ts += gapMinutes * 60000
   }

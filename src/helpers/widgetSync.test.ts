@@ -26,7 +26,7 @@ describe('buildSnapshot', () => {
   })
 
   it('handles untagged and tagged entries alike', () => {
-    const tagged: TLogEntry = { id: 'x', ts: at(9).getTime(), tag: 'COFFEE' }
+    const tagged: TLogEntry = { id: 'x', ts: at(9).getTime(), tags: ['COFFEE'] }
     expect(buildSnapshot([tagged, e(at(10).getTime())], [], at(12)).todayCount).toBe(2)
   })
 })
