@@ -59,6 +59,8 @@ export interface ScreenHeaderProps {
 
 export interface SmokeButtonProps {
   onPress: () => Promise<void>
+  /** The tag guess for a log right now. With one, the button reads "+ <icon> <TAG>" instead of "ONE MORE". */
+  guess?: TagId | null
 }
 
 export interface StatsComparisonProps {
@@ -105,6 +107,8 @@ export interface TagPickerProps {
   onChange: (tags: TagId[]) => void
   /** Called instead of onChange when a new tag is tapped while MAX_TAGS are already picked. */
   onLimit?: () => void
+  /** Marks this tag's tile with a red GUESS box while it is picked. Only the quick-tag sheet passes it. */
+  guessedTag?: TagId
 }
 
 export interface TagPickerFooterProps {
@@ -120,6 +124,8 @@ export interface QuickTagSheetProps {
   /** The logged entry's tags; the selection starts from these each time the sheet opens. */
   initialTags: TagId[]
   showSkipNudge: boolean
+  /** The tag that was guessed and logged with this entry, labelled GUESS on its tile. */
+  guessedTag?: TagId
   /** DONE, backdrop tap, swipe-down and back all hand over the current selection. */
   onDone: (tags: TagId[]) => void
   onSkip: () => void

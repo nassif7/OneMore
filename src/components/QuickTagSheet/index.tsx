@@ -13,7 +13,7 @@ import { Animated, Modal, PanResponder, StyleSheet, Text, TouchableOpacity, View
 const CLOSE_DISTANCE = 110
 const CLOSE_VELOCITY = 0.9
 
-export default function QuickTagSheet({ visible, initialTags, showSkipNudge, onDone, onSkip, onDisablePrompt, onClose }: QuickTagSheetProps) {
+export default function QuickTagSheet({ visible, initialTags, guessedTag, showSkipNudge, onDone, onSkip, onDisablePrompt, onClose }: QuickTagSheetProps) {
   const [selection, setSelection] = useState<TagId[]>(initialTags)
   const [showingNudge, setShowingNudge] = useState(false)
   const [wasVisible, setWasVisible] = useState(visible)
@@ -108,7 +108,7 @@ export default function QuickTagSheet({ visible, initialTags, showSkipNudge, onD
           </View>
         ) : (
           <>
-            <TagPicker value={selection} onChange={setSelection} onLimit={flashLimit} />
+            <TagPicker value={selection} onChange={setSelection} onLimit={flashLimit} guessedTag={guessedTag} />
             <TagPickerFooter count={selection.length} showLimit={showLimit} />
             <TouchableOpacity onPress={dismiss} style={styles.doneButton} accessibilityRole="button">
               <Text style={styles.doneButtonText}>DONE</Text>
