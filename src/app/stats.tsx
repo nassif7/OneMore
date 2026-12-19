@@ -15,7 +15,7 @@ import useTagsEnabled from '@/hooks/useTagsEnabled'
 import { TStatCell } from '@/types'
 import { router, useFocusEffect } from 'expo-router'
 import React, { useCallback, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 
 type TSheet = 'WEEK' | 'MONTH' | 'TRIGGERS' | null
 
@@ -122,6 +122,7 @@ export default function StatsScreen() {
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'TRIGGERS'} title="TRIGGERS" onClose={closeSheet}>
+        <Text style={styles.sheetNote}>ONE CIG CAN HAVE TWO TAGS, SO THESE CAN ADD UP TO MORE THAN YOUR TOTAL.</Text>
         <TagBreakdown data={tagBreakdown} />
       </BottomSheet>
     </View>
@@ -140,5 +141,13 @@ const styles = StyleSheet.create({
   },
   sheetBody: {
     padding: 20,
+  },
+  sheetNote: {
+    paddingHorizontal: 20,
+    fontFamily: 'SpaceMono',
+    fontSize: 9,
+    letterSpacing: 1,
+    lineHeight: 14,
+    color: '#666',
   },
 })

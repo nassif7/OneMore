@@ -111,6 +111,17 @@ describe('editLog', () => {
   })
 })
 
+describe('editLog with two tags', () => {
+  it("changing a 2-tag entry's time keeps both tags, in order", async () => {
+    const created = await addLog(TEST_DATE, 1000, ['COFFEE', 'STRESSED'])
+    const updated = await editLog(TEST_DATE, created[0].id, 4000)
+    expect(updated[0]).toEqual({ id: created[0].id, ts: 4000, tags: ['COFFEE', 'STRESSED'] })
+
+    const raw = JSON.parse((await AsyncStorage.getItem(keyForDate(TEST_DATE))) as string)
+    expect(raw[0].tags).toEqual(['COFFEE', 'STRESSED'])
+  })
+})
+
 describe('deleteLog', () => {
   it('removes only the entry matching the given id', async () => {
     const afterFirst = await addLog(TEST_DATE, 1000)

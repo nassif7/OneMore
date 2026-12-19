@@ -33,6 +33,17 @@ const randomTag = (): TagId | undefined => {
   return WEIGHTED_TAGS[randomInt(0, WEIGHTED_TAGS.length - 1)]
 }
 
+// About 1 in 5 tagged entries gets a second, different tag, so screenshots show two pills.
+const SECOND_TAG_CHANCE = 0.2
+
+const randomTags = (): TagId[] => {
+  const first = randomTag()
+  if (!first) return []
+  if (Math.random() >= SECOND_TAG_CHANCE) return [first]
+  const others = WEIGHTED_TAGS.filter((t) => t !== first)
+  return [first, others[randomInt(0, others.length - 1)]]
+}
+
 // Average real-world gap between cigarettes, plus variance — used to space
 // entries out sequentially instead of scattering independent random
 // timestamps (which clumps unrealistically in short windows).
@@ -59,8 +70,8 @@ const generateDayEntries = (date: Date, now: Date): TLogEntry[] => {
   let ts = rangeStart + randomInt(0, 60) * 60000
 
   while (ts <= rangeEnd && entries.length < MAX_ENTRIES_PER_DAY) {
-    const tag = randomTag()
-    entries.push(tag ? { id: generateEntryId(), ts, tags: [tag] } : { id: generateEntryId(), ts })
+    const tags = randomTags()
+    entries.push(tags.length > 0 ? { id: generateEntryId(), ts, tags } : { id: generateEntryId(), ts })
     const gapMinutes = Math.max(MIN_GAP_MINUTES, AVG_GAP_MINUTES + randomInt(-GAP_VARIANCE_MINUTES, GAP_VARIANCE_MINUTES))
     ts += gapMinutes * 60000
   }

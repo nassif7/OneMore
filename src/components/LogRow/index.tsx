@@ -26,7 +26,13 @@ export default function LogRow({ id, index, time, tags, gapMs, avgGapMs, onEdit,
       <View style={styles.main}>
         <Text style={[styles.time, { color: textColor }]}>{time}</Text>
         {gapMs !== null && <Text style={[styles.gap, { color: subTextColor }]}>+{formatGap(gapMs)} since last</Text>}
-        {tags?.map((tag) => <TagBadge key={tag} tag={tag} color={subTextColor} />)}
+        {tags && tags.length > 0 && (
+          <View style={styles.tags}>
+            {tags.map((tag) => (
+              <TagBadge key={tag} tag={tag} color={subTextColor} />
+            ))}
+          </View>
+        )}
       </View>
 
       {/* Actions */}
@@ -84,6 +90,11 @@ const styles = StyleSheet.create({
     fontFamily: 'SpaceMono',
     fontSize: 9,
     letterSpacing: 1,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   actions: {
     flexDirection: 'row',
