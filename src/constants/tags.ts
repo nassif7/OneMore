@@ -1,6 +1,9 @@
 import { Armchair, Briefcase, Coffee, Hourglass, Moon, Users, Utensils, Wine, Zap } from 'lucide-react-native'
 import { TagId } from '@/types'
 
+/** Most tags a single log entry can hold. */
+export const MAX_TAGS = 2
+
 export type TagMeta = {
   id: TagId
   label: string

@@ -30,7 +30,7 @@ export interface LogRowProps {
   id: string
   index: number
   time: string
-  tag?: TagId
+  tags?: TagId[]
   gapMs: number | null
   avgGapMs: number | null
   onEdit: (id: string) => void
@@ -77,8 +77,8 @@ export interface TimePickerSheetProps {
   visible: boolean
   value: Date
   onChange: (date: Date) => void
-  tag?: TagId
-  onTagChange: (tag: TagId | undefined) => void
+  tags?: TagId[]
+  onTagsChange: (tags: TagId[]) => void
   tagsEnabled?: boolean
   onSave: () => void
   onClose: () => void
@@ -164,10 +164,11 @@ export type TagId =
   | 'LATE_NIGHT'
   | 'RELAXING'
 
+/** `tags` holds 1 to MAX_TAGS tags; with no tags the key is absent, never an empty array. */
 export type TLogEntry = {
   id: string
   ts: number
-  tag?: TagId
+  tags?: TagId[]
 }
 
 export type TDayEntry = {

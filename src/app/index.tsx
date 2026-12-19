@@ -9,7 +9,7 @@ import useTodayTimes from '@/hooks/useTodayTimes'
 import { getNextNotificationTime } from '@/services/notifications'
 import { getSkipNudgeShown, setSkipNudgeShown } from '@/services/settings'
 import { getAvgGap, getTimeSinceLast } from '@/services/stats'
-import { setTag } from '@/services/storage'
+import { setTags } from '@/services/storage'
 import { TagId, TLogEntry } from '@/types'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -53,7 +53,7 @@ export default function HomeScreen() {
   const handleTagSelect = async (tagId: TagId) => {
     if (!quickTagEntry) return
     try {
-      await setTag(new Date(quickTagEntry.ts), quickTagEntry.id, tagId)
+      await setTags(new Date(quickTagEntry.ts), quickTagEntry.id, [tagId])
     } catch (error) {
       console.error('[HomeScreen] Failed to set tag:', error)
     } finally {

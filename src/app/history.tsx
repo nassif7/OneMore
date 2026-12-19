@@ -9,7 +9,7 @@ import useHistoryData from '@/hooks/useHistoryData'
 import useTagsEnabled from '@/hooks/useTagsEnabled'
 import { computePattern } from '@/services/patternCalculator'
 import { formatTime } from '@/services/stats'
-import { addLog, deleteLog, editLog, setTag } from '@/services/storage'
+import { addLog, deleteLog, editLog, setTags } from '@/services/storage'
 import { syncWidget } from '@/services/widget'
 import { TagId, TLogEntry } from '@/types'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -27,11 +27,11 @@ export default function HistoryScreen() {
   const [avgGapMs, setAvgGapMs] = useState<number | null>(null)
   const [editingEntry, setEditingEntry] = useState<TLogEntry | null>(null)
   const [editTime, setEditTime] = useState<Date>(new Date())
-  const [editTag, setEditTag] = useState<TagId | undefined>(undefined)
+  const [editTags, setEditTags] = useState<TagId[]>([])
   const [deletingEntry, setDeletingEntry] = useState<TLogEntry | null>(null)
   const [isAdding, setIsAdding] = useState<boolean>(false)
   const [addTime, setAddTime] = useState<Date>(new Date())
-  const [addTag, setAddTag] = useState<TagId | undefined>(undefined)
+  const [addTags, setAddTags] = useState<TagId[]>([])
 
   const entryList = entry?.entries
   const entries = useMemo(() => (entryList ? [...entryList].reverse() : []), [entryList])
@@ -45,13 +45,13 @@ export default function HistoryScreen() {
 
   const handleAddOpen = () => {
     setAddTime(new Date(selectedDate))
-    setAddTag(undefined)
+    setAddTags([])
     setIsAdding(true)
   }
 
   const handleAddSave = async () => {
     try {
-      await addLog(selectedDate, addTime.getTime(), addTag)
+      await addLog(selectedDate, addTime.getTime(), addTags)
       setIsAdding(false)
       syncWidget()
       reload()
@@ -83,14 +83,15 @@ export default function HistoryScreen() {
     if (!found) return
     setEditingEntry(found)
     setEditTime(new Date(found.ts))
-    setEditTag(found.tag)
+    setEditTags(found.tags ?? [])
   }
 
   const handleEditSave = async () => {
     if (!editingEntry) return
     try {
       await editLog(selectedDate, editingEntry.id, editTime.getTime())
-      if (editTag !== editingEntry.tag) await setTag(selectedDate, editingEntry.id, editTag)
+      // Only write tags when they changed, so an untouched edit never rewrites them.
+      if (editTags.join() !== (editingEntry.tags ?? []).join()) await setTags(selectedDate, editingEntry.id, editTags)
       setEditingEntry(null)
       syncWidget()
       reload()
@@ -132,7 +133,7 @@ export default function HistoryScreen() {
               id={e.id}
               index={entries.length - i}
               time={formatTime(e.ts)}
-              tag={tagsEnabled ? e.tag : undefined}
+              tags={tagsEnabled ? e.tags : undefined}
               gapMs={gapMs}
               avgGapMs={avgGapMs}
               onEdit={handleEditOpen}
@@ -146,8 +147,8 @@ export default function HistoryScreen() {
         visible={editingEntry !== null}
         value={editTime}
         onChange={setEditTime}
-        tag={editTag}
-        onTagChange={setEditTag}
+        tags={editTags}
+        onTagsChange={setEditTags}
         tagsEnabled={tagsEnabled}
         onSave={handleEditSave}
         onClose={() => setEditingEntry(null)}
@@ -156,8 +157,8 @@ export default function HistoryScreen() {
         visible={isAdding}
         value={addTime}
         onChange={setAddTime}
-        tag={addTag}
-        onTagChange={setAddTag}
+        tags={addTags}
+        onTagsChange={setAddTags}
         tagsEnabled={tagsEnabled}
         onSave={handleAddSave}
         onClose={() => setIsAdding(false)}

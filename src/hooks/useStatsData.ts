@@ -120,13 +120,14 @@ function computePeriodStats(data: Record<string, TLogEntry[]>): TPeriodStats {
   return { dailyAvg, avgGapMinutes, avgGapLabel: formatGap(avgGapMinutes) }
 }
 
-function getTagBreakdown(data: Record<string, TLogEntry[]>): TTagCount[] {
+/** Per-tag counts. An entry counts once for each of its tags; pct is relative to the total cigarettes. */
+export function getTagBreakdown(data: Record<string, TLogEntry[]>): TTagCount[] {
   const counts = new Map<TagId, number>()
   let total = 0
   for (const entries of Object.values(data)) {
     for (const e of entries) {
       total += 1
-      if (e.tag) counts.set(e.tag, (counts.get(e.tag) ?? 0) + 1)
+      for (const tag of e.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1)
     }
   }
   return TAGS.map(({ id }) => {

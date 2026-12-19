@@ -1,5 +1,5 @@
 import { DAY_PREFIX, FIRST_CIG_NOTIF_KEY, NEXT_NOTIF_BODY_KEY, NEXT_NOTIF_TIME_KEY, PENDING_NOTIF_KEY } from '@/constants'
-import { generateEntryId, parseEntries, serializeEntries } from '@/helpers'
+import { generateEntryId, normalizeTags, parseEntries, serializeEntries } from '@/helpers'
 import { TagId, TLogEntry } from '@/types'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Notifications from 'expo-notifications'
@@ -52,14 +52,21 @@ const fetchDays = async (keys: string[]): Promise<Record<string, TLogEntry[]>> =
   }
 }
 
+/** Returns the entry with its tags replaced by normalizeTags(tags); no tags means no `tags` key. */
+const withTags = (entry: TLogEntry, tags: TagId[] | undefined): TLogEntry => {
+  const { tags: _drop, ...rest } = entry
+  const normalized = normalizeTags(tags)
+  return normalized.length > 0 ? { ...rest, tags: normalized } : rest
+}
+
 // ─── Write ────────────────────────────────────────────────────────────────────
 
-export const logCigarette = async (): Promise<TLogEntry[]> => {
+export const logCigarette = async (tags?: TagId[]): Promise<TLogEntry[]> => {
   const key = keyForDate(new Date())
   try {
     const existing = await AsyncStorage.getItem(key)
     const entries = parseEntries(existing)
-    entries.push({ id: generateEntryId(), ts: Date.now() })
+    entries.push(withTags({ id: generateEntryId(), ts: Date.now() }, tags))
     await AsyncStorage.setItem(key, serializeEntries(entries))
     return entries
   } catch (error) {
@@ -82,12 +89,12 @@ export const deleteLog = async (date: Date, id: string): Promise<TLogEntry[]> =>
   }
 }
 
-export const addLog = async (date: Date, timestamp: number, tag?: TagId): Promise<TLogEntry[]> => {
+export const addLog = async (date: Date, timestamp: number, tags?: TagId[]): Promise<TLogEntry[]> => {
   const key = keyForDate(date)
   try {
     const existing = await AsyncStorage.getItem(key)
     const entries = parseEntries(existing)
-    const entry: TLogEntry = tag ? { id: generateEntryId(), ts: timestamp, tag } : { id: generateEntryId(), ts: timestamp }
+    const entry = withTags({ id: generateEntryId(), ts: timestamp }, tags)
     const updated = [...entries, entry].sort((a, b) => a.ts - b.ts)
     await AsyncStorage.setItem(key, serializeEntries(updated))
     return updated
@@ -111,24 +118,18 @@ export const editLog = async (date: Date, id: string, newTimestamp: number): Pro
   }
 }
 
-export const setTag = async (date: Date, id: string, tag: TagId | undefined): Promise<TLogEntry[]> => {
+/** Replaces the entry's tags; an empty list removes the `tags` key. */
+export const setTags = async (date: Date, id: string, tags: TagId[]): Promise<TLogEntry[]> => {
   const key = keyForDate(date)
   try {
     const existing = await AsyncStorage.getItem(key)
     const entries = parseEntries(existing)
-    const updated = entries.map((e) => {
-      if (e.id !== id) return e
-      if (tag === undefined) {
-        const { tag: _drop, ...rest } = e
-        return rest
-      }
-      return { ...e, tag }
-    })
+    const updated = entries.map((e) => (e.id === id ? withTags(e, tags) : e))
     await AsyncStorage.setItem(key, serializeEntries(updated))
     return updated
   } catch (error) {
-    console.error('[Storage] Error setting tag:', error)
-    throw new StorageError('Failed to set tag', error)
+    console.error('[Storage] Error setting tags:', error)
+    throw new StorageError('Failed to set tags', error)
   }
 }
 

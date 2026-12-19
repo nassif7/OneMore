@@ -15,8 +15,8 @@ export default function TimePickerSheet({
   visible,
   value,
   onChange,
-  tag,
-  onTagChange,
+  tags,
+  onTagsChange,
   tagsEnabled = true,
   onSave,
   onClose,
@@ -59,7 +59,8 @@ export default function TimePickerSheet({
         {tagsEnabled && (
           <>
             <Text style={styles.sectionLabel}>TAG</Text>
-            <TagPicker value={tag} onChange={onTagChange} />
+            {/* Single-select for now: show the first tag, and save the choice as a one-item list. */}
+            <TagPicker value={tags?.[0]} onChange={(tag) => onTagsChange(tag ? [tag] : [])} />
           </>
         )}
       </View>
